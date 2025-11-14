@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Performance — Direct Dashboard</title>
+
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#6a11cb; --muted:#aab2c6; --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.06);
+    }
+    [data-theme="light"]{
+      --bg:#f4f7fb; --card:#ffffff; --accent:#2b6cff; --muted:#466078; --glass: rgba(0,0,0,0.03);
+      --glass-2: rgba(0,0,0,0.04);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:Inter,system-ui,Segoe UI,Arial; background: linear-gradient(135deg,var(--bg), #123053 60%);
+      color: #fff; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      padding:28px;
+    }
+
+    .app {
+      width:100%; max-width:1200px; background:linear-gradient(180deg,var(--card), rgba(0,0,0,0.06));
+      border-radius:14px; overflow:hidden; box-shadow:0 12px 40px rgba(2,6,23,0.6);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+
+    header.top {
+      display:flex; gap:16px; align-items:center; padding:18px 20px; background:var(--glass); backdrop-filter:blur(6px);
+    }
+    .brand {display:flex; gap:14px; align-items:center; flex:1}
+    .logo {
+      width:44px; height:44px; border-radius:10px; background:linear-gradient(135deg,var(--accent), #2575fc);
+      display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px;
+      box-shadow:0 6px 18px rgba(0,0,0,0.35);
+    }
+    .title {font-size:18px; font-weight:600}
+    .subtitle {font-size:12px; color:var(--muted); margin-top:2px}
+
+    .controls {display:flex; gap:8px; align-items:center}
+    button.ctrl {
+      background:var(--glass-2); color:inherit; border:1px solid rgba(255,255,255,0.04);
+      padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600;
+    }
+    button.primary { background: linear-gradient(90deg,var(--accent), #2575fc); border:none; color:#fff; }
+    button:active{ transform:translateY(1px) }
+
+    .meta {padding:14px 20px; display:flex; gap:14px; align-items:center; background:transparent}
+    .meta .note { color:var(--muted); font-size:13px; }
+
+    .frame-wrap { position:relative; height:72vh; min-height:420px; background:var(--glass); }
+    iframe#dash {
+      width:100%; height:100%; border:0; display:block; background:#fff;
+      transform-origin:center; transition:box-shadow .25s ease, transform .2s ease;
+    }
+    .loader {
+      position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+      background: linear-gradient(0deg, rgba(0,0,0,0.35), transparent 40%);
+      z-index:6; transition:opacity .25s ease;
+    }
+    .spinner {
+      width:54px; height:54px; border-radius:50%; border:6px solid rgba(255,255,255,0.12); border-top-color:#fff;
+      animation:spin 1s linear infinite;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    }
+    @keyframes spin { to { transform:rotate(360deg) } }
+
+    .toast {
+      position: absolute; right:18px; bottom:18px; z-index:20; background:#0008; padding:10px 14px; border-radius:8px;
+      color:#fff; font-size:13px; backdrop-filter: blur(4px);
+    }
+
+    /* compact mobile adjustments */
+    @media (max-width:720px){
+      .meta{flex-direction:column; align-items:flex-start}
+      header.top{flex-direction:column; align-items:flex-start; gap:8px}
+      .frame-wrap{height:60vh}
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app" id="app" data-theme="dark">
+    <header class="top" role="banner">
+      <div class="brand" aria-hidden="false">
+        <div class="logo">SD</div>
+        <div>
+          <div class="title">Student Performance Dashboard</div>
+          <div class="subtitle">Embedded IBM Cognos dashboard — direct open & interactive</div>
+        </div>
+      </div>
+
+      <div class="controls" role="navigation" aria-label="dashboard controls">
+        <button class="ctrl" id="btn-copy" title="Copy dashboard link">Copy Link</button>
+        <button class="ctrl" id="btn-new" title="Open dashboard in a new tab">Open in New Tab</button>
+        <button class="ctrl primary" id="btn-full" title="Open dashboard fullscreen">Open Fullscreen</button>
+        <button class="ctrl" id="btn-reload" title="Reload embedded dashboard">Reload</button>
+        <button class="ctrl" id="btn-theme" title="Toggle theme">Toggle Theme</button>
+      </div>
+    </header>
+
+    <div class="meta">
+      <div class="note">If your browser blocks pop-ups, use the <strong>Open in New Tab</strong> button above.</div>
+    </div>
+
+    <div class="frame-wrap" role="main" aria-live="polite">
+      <div class="loader" id="loader" aria-hidden="false">
+        <div style="text-align:center;color:#fff">
+          <div class="spinner" aria-hidden="true"></div>
+          <div style="margin-top:10px;font-weight:600">Loading dashboard…</div>
+        </div>
+      </div>
+
+      <!-- ======== Replace or use this iframe source (provided by user) ======== -->
+      <iframe id="dash" title="Student Performance Dashboard"
+        src="https://eu1.ca.analytics.ibm.com/bi/?perspective=dashboard&pathRef=.my_folders%2FStudent%2Bperformance%2BDashboard&action=view&mode=dashboard&subView=model0000019a8082e676_00000000&nav_filter=true"
+        allow="fullscreen; encrypted-media" loading="eager"></iframe>
+
+      <div class="toast" id="toast" style="display:none">Link copied to clipboard</div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const DASH_URL = "https://eu1.ca.analytics.ibm.com/bi/?perspective=dashboard&pathRef=.my_folders%2FStudent%2Bperformance%2BDashboard&action=view&mode=dashboard&subView=model0000019a8082e676_00000000&nav_filter=true";
+      const iframe = document.getElementById('dash');
+      const loader = document.getElementById('loader');
+      const toast = document.getElementById('toast');
+      const app = document.getElementById('app');
+
+      // Hide loader after iframe reports loaded (best-effort)
+      iframe.addEventListener('load', function(){
+        loader.style.opacity = '0';
+        setTimeout(()=> loader.style.display='none', 350);
+      });
+
+      // Buttons
+      document.getElementById('btn-reload').addEventListener('click', ()=> {
+        loader.style.display = 'flex'; loader.style.opacity = '1';
+        // Force reload
+        iframe.src = DASH_URL + '&_t=' + Date.now();
+      });
+
+      document.getElementById('btn-new').addEventListener('click', ()=> {
+        window.open(DASH_URL, '_blank', 'noopener,noreferrer');
+      });
+
+      document.getElementById('btn-full').addEventListener('click', async ()=> {
+        try {
+          // Try to request fullscreen for the iframe container
+          const el = document.querySelector('.frame-wrap');
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+        } catch(e){
+          alert('Fullscreen request failed — try using your browser fullscreen key (F11).');
+        }
+      });
+
+      document.getElementById('btn-copy').addEventListener('click', async ()=>{
+        try {
+          await navigator.clipboard.writeText(DASH_URL);
+          toast.style.display = 'block';
+          setTimeout(()=> toast.style.display='none', 1600);
+        } catch(e){
+          // fallback
+          prompt('Copy the dashboard URL (Ctrl/Cmd+C):', DASH_URL);
+        }
+      });
+
+      document.getElementById('btn-theme').addEventListener('click', ()=>{
+        const theme = app.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        app.setAttribute('data-theme', theme);
+      });
+
+      // Attempt to open the dashboard in a new tab on first load (some browsers will block)
+      try {
+        const opened = window.open(DASH_URL, '_blank', 'noopener,noreferrer');
+        if (opened) {
+          // optional: focus
+          opened.focus();
+        } else {
+          // popup blocked: show a gentle hint (loader stays and button is visible)
+          console.log("Popup likely blocked by browser. Use 'Open in New Tab' button.");
+        }
+      } catch(e){
+        console.log("Auto-open failed:", e);
+      }
+
+      // Small accessibility: allow reload with Ctrl+R when focused on the app
+      window.addEventListener('keydown', (ev)=>{
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'r') {
+          ev.preventDefault();
+          document.getElementById('btn-reload').click();
+        }
+      });
+
+      // in case iframe never dispatches load (network issues), hide loader after 12s and show message
+      setTimeout(()=> {
+        if (loader.style.display !== 'none') {
+          loader.style.opacity = '0';
+          setTimeout(()=> loader.style.display='none', 350);
+        }
+      }, 12000);
+    })();
+  </script>
+</body>
+</html>
